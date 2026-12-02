@@ -17,6 +17,7 @@
 #include "scenario.h"
 #include "sim_evse.h"
 #include "sim_stream.h"
+#include "tesla_ble_vehicle_data.h"
 
 namespace sim {
 
@@ -55,6 +56,14 @@ public:
   CurrentShaperTask &shaper() { return _shaper; }
   Boost &boost() { return _boost; }
 
+#if ENABLE_TESLA_BLE
+  // Tesla BLE vehicle-data feed (exercised when the scenario has a
+  // tesla_ble input; see applyInputs()).
+  TeslaBleVehicleData &teslaBleData() { return _tesla_ble_data; }
+  // Whether the feed fired an infotainment poll on the last applyInputs().
+  bool lastBlePoll() const { return _last_ble_poll; }
+#endif
+
   // Cached values used both for output and for load-share allocation.
   double last_solar_w = 0.0;
   double last_grid_ie_w = 0.0;
@@ -85,9 +94,15 @@ private:
   CurrentShaperTask _shaper;
   ManualOverride _manual;
   Boost _boost;
+#if ENABLE_TESLA_BLE
+  TeslaBleVehicleData _tesla_ble_data;
+#endif
 
   // Track which event-indices have already fired.
   size_t _next_event_idx = 0;
+#if ENABLE_TESLA_BLE
+  bool _last_ble_poll = false;
+#endif
 };
 
 } // namespace sim

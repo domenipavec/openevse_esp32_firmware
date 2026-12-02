@@ -164,12 +164,31 @@ extern uint32_t voltage_cfg;
 // Vehicle
 extern uint8_t vehicle_data_src;
 
+// NB: append only. The values are stored as-is, so reordering or reusing a
+// slot would silently re-target every existing install.
 enum vehicle_data_src {
   VEHICLE_DATA_SRC_NONE,
   VEHICLE_DATA_SRC_TESLA,
   VEHICLE_DATA_SRC_MQTT,
-  VEHICLE_DATA_SRC_HTTP
+  VEHICLE_DATA_SRC_HTTP,
+  // Tesla BLE polling; the source only exists on core-3 builds (see
+  // src/tesla_ble_client.h). Selecting it on a build without the feature is
+  // inert: nothing polls, nothing feeds the vehicle setters.
+  VEHICLE_DATA_SRC_TESLA_BLE
 };
+
+#if ENABLE_TESLA_BLE
+// Tesla BLE vehicle source (src/tesla_ble_client.{h,cpp}). The car is picked
+// by its BLE MAC address; the VIN, when set, is handed to the TeslaBLE
+// library as the vehicle identity. Cadence options are in seconds and mirror
+// the reference ESPHome component's defaults.
+extern String tesla_ble_address;
+extern String tesla_ble_vin;
+extern uint32_t tesla_ble_vcsec_poll_interval;
+extern uint32_t tesla_ble_poll_interval_awake;
+extern uint32_t tesla_ble_poll_interval_active;
+extern uint32_t tesla_ble_sleep_timeout;
+#endif
 
 // 24-bits of Flags
 extern uint32_t flags;

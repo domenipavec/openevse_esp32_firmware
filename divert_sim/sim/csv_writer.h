@@ -35,6 +35,17 @@ inline const std::vector<std::string> &peerColumns()
       "claim_state",
       "claim_details",
       "reason",
+      // Tesla BLE vehicle-data source (only fed when the peer scenario has a
+      // tesla_ble input). The vehicle_ columns mirror the EvseManager vehicle
+      // data (-1 when no value has been fed); ble_awake is the VCSEC sleep
+      // state (-1 unknown, 0 asleep, 1 awake); ble_poll says whether the feed
+      // fired an infotainment poll this tick.
+      "vehicle_soc",
+      "vehicle_range",
+      "vehicle_charge_limit",
+      "vehicle_eta",
+      "ble_awake",
+      "ble_poll",
   };
   return cols;
 }

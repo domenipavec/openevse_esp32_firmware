@@ -311,6 +311,27 @@ int run(const std::string &scenario_path,
       writer.addString(claim_state);
       writer.addString(claim_details);
       writer.addString(p->reason);
+#if ENABLE_TESLA_BLE
+      // Tesla BLE vehicle data as fed into the EvseManager (-1 = not fed yet).
+      EvseManager &ble_evse = p->evse();
+      writer.addDouble(ble_evse.isVehicleStateOfChargeValid()
+                           ? ble_evse.getVehicleStateOfCharge() : -1, 1);
+      writer.addDouble(ble_evse.isVehicleRangeValid()
+                           ? ble_evse.getVehicleRange() : -1, 1);
+      writer.addDouble(ble_evse.isVehicleChargeLimitValid()
+                           ? ble_evse.getVehicleChargeLimit() : -1, 1);
+      writer.addDouble(ble_evse.isVehicleEtaValid()
+                           ? ble_evse.getVehicleEta() : -1, 0);
+      writer.addInt(p->teslaBleData().awake_state());
+      writer.addBool(p->lastBlePoll());
+#else
+      writer.addDouble(-1, 1);
+      writer.addDouble(-1, 1);
+      writer.addDouble(-1, 1);
+      writer.addDouble(-1, 0);
+      writer.addInt(-1);
+      writer.addBool(false);
+#endif
     }
     writer.addDouble(group_max_current * scenario.nominal_voltage, 1);
     writer.addDouble(group_total_actual_w, 1);

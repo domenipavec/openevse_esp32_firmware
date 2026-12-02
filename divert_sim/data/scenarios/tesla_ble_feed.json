@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "id": "tesla_ble_feed",
+    "title": "Tesla BLE: charge data feeds the EVSE and backs off when the car sleeps",
+    "category": "tesla_ble",
+    "profile": "default"
+  },
+  "simulation": {
+    "duration": 3300,
+    "tick_interval": 5,
+    "start_time": "2026-12-03T08:00:00Z"
+  },
+  "peers": [
+    {
+      "id": "evse-001",
+      "inputs": {
+        "tesla_ble": {
+          "soc": [
+            { "time": 0, "value": 60 },
+            { "time": 700, "value": 65 },
+            { "time": 2700, "value": 70 }
+          ],
+          "range": 200,
+          "charge_limit": 80,
+          "eta": 30,
+          "charging": [
+            { "time": 0, "value": 0 },
+            { "time": 900, "value": 1 },
+            { "time": 1800, "value": 0 }
+          ],
+          "asleep": [
+            { "time": 0, "value": 0 },
+            { "time": 300, "value": 1 },
+            { "time": 700, "value": 0 },
+            { "time": 1800, "value": 1 },
+            { "time": 2700, "value": 0 }
+          ]
+        }
+      }
+    }
+  ]
+}

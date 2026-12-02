@@ -51,6 +51,9 @@
 #include "sdlog_store.h"
 #include "config_backup.h"
 #include "tesla_client.h"
+#if ENABLE_TESLA_BLE
+#include "tesla_ble_client.h"
+#endif
 #include "event.h"
 #include "ocpp.h"
 #include "rfid.h"
@@ -336,6 +339,12 @@ void setup()
   shelly_lnm.begin();
   DBUGF("After shelly_lnm.begin: %d", ESPAL.getFreeHeap());
 
+#if ENABLE_TESLA_BLE
+  // Vehicle data source bring-up (BLE needs no network up first, unlike the
+  // cloud API client, which polls from loop() only once WiFi is connected).
+  tesla_ble_setup();
+#endif
+
   lcd.display(F("OpenEVSE WiFI"), 0, 0, 0, LCD_CLEAR_LINE);
   lcd.display(currentfirmware, 0, 1, 5 * 1000, LCD_CLEAR_LINE);
 
@@ -401,6 +410,15 @@ void loop()
   // would auto-import (and clear) the controller's delay timer into Charge
   // Manager rules — a deliberate decision for a separate change.  The clock
   // read (handleRapiRead) is now driven from EvseManager on boot-ready.
+
+#if ENABLE_TESLA_BLE
+  // Tesla BLE polls independently of the network: run it from the source
+  // selection, not from inside the net.isConnected() block like the cloud
+  // API client below.
+  if (vehicle_data_src == VEHICLE_DATA_SRC_TESLA_BLE) {
+    teslaBleClient.loop();
+  }
+#endif
 
   if(net.isConnected())
   {
