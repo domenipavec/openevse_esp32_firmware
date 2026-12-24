@@ -108,23 +108,37 @@ class TeslaBleClient : public NimBLEClientCallbacks
     // Pairing (card 3). The web server calls these from its own task, so they
     // only park the request in an atomic -- the library calls themselves run
     // on the loop task in drain_pair_requests(), like every other library
-    // entry point. Both are no-ops when the source is not running.
+    // entry point. A request parked while another action is in flight stays
+    // parked and runs when that action finishes; one parked while the source
+    // is not running is discarded (the web server already checks is_running,
+    // so this is only a race catch-up).
     void request_generate_key() { pair_request_generate_ = true; }
     void request_send_key() { pair_request_send_ = true; }
 
     // Pairing state, one of the PAIRING_STATE_* values below. Pairing itself
     // (private key create + persist, whitelist send) is asynchronous; the
-    // state changes from the command callbacks on the loop task.
+    // state changes from the command callbacks on the loop task. FAILED is a
+    // result, not a busy marker: a follow-up request replaces it.
     static constexpr int PAIRING_STATE_IDLE = 0;
     static constexpr int PAIRING_STATE_GENERATING = 1;
     static constexpr int PAIRING_STATE_SENDING = 2;
     static constexpr int PAIRING_STATE_FAILED = 3;
     int pairing_state() const { return pairing_state_; }
 
+    // Whether a pairing action is in flight (the web server answers 409 for
+    // these; FAILED and IDLE both accept a new request).
+    bool pairing_busy() const
+    {
+      int state = pairing_state_;
+      return state == PAIRING_STATE_GENERATING || state == PAIRING_STATE_SENDING;
+    }
+
     // Whether a private key is loaded (created locally and persisted via the
     // storage adapter). Key presence does not prove the vehicle has
-    // whitelisted it -- that is what pairing_required reports.
-    bool has_key() const { return vehicle_ && vehicle_->has_private_key(); }
+    // whitelisted it -- that is what pairing_required reports. Sampled on the
+    // loop task into an atomic: has_private_key() dereferences library crypto
+    // state that key creation mutates, so it must never be read cross-task.
+    bool has_key() const { return has_key_flag_; }
 
     // True when the vehicle has no usable key for us: none stored yet, or one
     // it has rejected. Drives tesla_ble_pairing_required in /status.
@@ -228,6 +242,9 @@ class TeslaBleClient : public NimBLEClientCallbacks
     std::atomic<bool> pair_request_generate_ = false;
     std::atomic<bool> pair_request_send_ = false;
     std::atomic<int> pairing_state_ = PAIRING_STATE_IDLE;
+
+    // Loop-task sample of the library key state (see has_key()).
+    std::atomic<bool> has_key_flag_ = false;
 };
 
 // Global instance

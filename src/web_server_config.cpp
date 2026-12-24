@@ -202,10 +202,18 @@ handleConfigPost(MongooseHttpServerRequest *request, MongooseHttpServerResponseS
       }
     }
 
-    // Tesla BLE key role: must be a defined Keys_Role value (generated/
-    // keys.pb.h -- note role 7 is a gap in the enum, not a role). The pairing
-    // send falls back to CHARGING_MANAGER for anything else, so rejecting
-    // here is what keeps a typo from silently changing the requested role.
+    // Tesla BLE key role: must be a JSON number and a defined Keys_Role value
+    // (generated/keys.pb.h -- note role 7 is a gap in the enum, not a role).
+    // The is<int>() check stops a string or boolean from passing: as<int>()
+    // coerces any other type to 0 (ROLE_NONE), which would sneak through the
+    // numeric check. The pairing send falls back to CHARGING_MANAGER for an
+    // out-of-range stored value, so rejecting here is what keeps a typo from
+    // silently changing the requested role.
+    if (!doc["tesla_ble_key_role"].isNull() && !doc["tesla_ble_key_role"].is<int>()) {
+      response->setCode(400);
+      response->print("{\"msg\":\"tesla_ble_key_role must be a number\"}");
+      return;
+    }
     if (!doc["tesla_ble_key_role"].isNull()) {
       int val = doc["tesla_ble_key_role"].as<int>();
       if (val != 0 && val != 1 && val != 2 && val != 3 && val != 4 &&

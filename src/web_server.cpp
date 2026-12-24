@@ -1105,8 +1105,9 @@ void handleTeslaBlePair(MongooseHttpServerRequest *request)
     return;
   }
 
-  if(TeslaBleClient::PAIRING_STATE_IDLE != teslaBleClient.pairing_state()) {
-    // One key operation at a time; the UI polls /status for the state.
+  if(teslaBleClient.pairing_busy()) {
+    // One key operation at a time; the UI polls /status for the state. FAILED
+    // counts as finished: a follow-up request replaces the failed attempt.
     response->setCode(409);
     response->print("{\"msg\":\"Pairing action already in progress\"}");
     request->send(response);

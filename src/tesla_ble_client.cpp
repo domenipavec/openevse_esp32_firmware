@@ -227,12 +227,16 @@ bool TeslaBleClient::begin(const char *address, const char *vin, uint8_t addr_ty
     vehicle_ = nullptr;
     ble_adapter_ = nullptr;
     storage_ = nullptr;
+    has_key_flag_ = false;
     return false;
   }
   nimble_client_->setClientCallbacks(this, false);
   peer_address_ = NimBLEAddress(address, addr_type);
 
   pairing_state_ = PAIRING_STATE_IDLE;
+  // Key state after the storage load (loop-task call, like every library
+  // entry point -- sampled here rather than read cross-task in /status).
+  has_key_flag_ = vehicle_->has_private_key();
   reconnect_at_ = millis();
   return true;
 }
@@ -248,6 +252,7 @@ void TeslaBleClient::stop()
   pair_request_generate_ = false;
   pair_request_send_ = false;
   pairing_state_ = PAIRING_STATE_IDLE;
+  has_key_flag_ = false;
   connection_lost();
   link_connected_ = false;
   drain_link_reset();
@@ -354,6 +359,10 @@ static Keys_Role pairing_role()
 // below -- "sending" can last for the whole connect + wake + user-confirm
 // sequence, and the vehicle must confirm the key on its touchscreen within
 // the library's pairing timeout.
+//
+// While an action is in flight, parked requests are left parked (they run
+// once the action finishes), so a request the web server acknowledged with
+// 200 is never silently dropped.
 void TeslaBleClient::drain_pair_requests()
 {
   if (!vehicle_) {
@@ -364,9 +373,7 @@ void TeslaBleClient::drain_pair_requests()
 
   // One pairing action at a time: a second request while one is in flight
   // would desynchronise pairing_state_ from the in-flight callbacks.
-  if (pairing_state_ != PAIRING_STATE_IDLE) {
-    pair_request_generate_ = false;
-    pair_request_send_ = false;
+  if (pairing_busy()) {
     return;
   }
 
@@ -377,6 +384,9 @@ void TeslaBleClient::drain_pair_requests()
       // Loop task (library command callback).
       pairing_state_ = result.is_success() ? PAIRING_STATE_IDLE
                                            : PAIRING_STATE_FAILED;
+      // Key creation destroys and rebuilds the library key context, so
+      // /status reads this sample instead of the context itself.
+      has_key_flag_ = vehicle_ && vehicle_->has_private_key();
       DEBUG_PORT.printf("[TeslaBLE] key generation %s\n",
                         result.is_success() ? "done" : "failed");
     });
@@ -387,6 +397,8 @@ void TeslaBleClient::drain_pair_requests()
       // Loop task (library command callback).
       pairing_state_ = result.is_success() ? PAIRING_STATE_IDLE
                                            : PAIRING_STATE_FAILED;
+      // pair() creates the key when none is loaded, so re-sample here too.
+      has_key_flag_ = vehicle_ && vehicle_->has_private_key();
       if (result.is_success() && vehicle_data_) {
         // The vehicle accepted the key; clear a rejection so polling
         // resumes (on_charge_state clears it too, but only once data
