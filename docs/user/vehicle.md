@@ -21,8 +21,21 @@ Choose a data source under Settings → Vehicle:
   Telemetry polls never wake the car; the cadence backs off once the car is
   idle so it can sleep. Range is reported in rated miles like the Tesla
   account source, so pair it with the `mqtt_vehicle_range_miles` flag.
-  The BLE key is a shared secret registered on the car: the charger-side
-  pairing UI (key generation + whitelist send) ships separately.
+
+  **Pairing** (Settings → Vehicle → Tesla (BLE)): the charger generates its
+  own private key, persisted locally (`tesla_ble_key_role` selects the role
+  requested when the key is sent — CHARGING_MANAGER by default, the
+  least-privilege role that still covers charging). Press **Generate key**,
+  then **Send key to vehicle**, and confirm the prompt on the car's
+  touchscreen within 30 seconds while sitting in the car (a sleeping car is
+  woken by the send). The key is then listed under Controls → Locks in the
+  car. If the car later removes the key, pairing is required again and the
+  polling pauses until a key is accepted. Progress and status
+  (`tesla_ble_pairing_required`, `tesla_ble_pairing_state`,
+  `tesla_ble_has_key`) show on the page; the actions are
+  `POST /tesla_ble/pair` with `{"action": "generate"}` or `{"action":
+  "send"}`. Generating a new key replaces the stored one, so re-pairing is
+  needed afterwards.
 - **MQTT** — point the SOC / range / ETA / charge-limit topics at any source
   you already have (Home Assistant car integrations, evcc, custom scripts).
 - **OCPP** — where the CSMS supplies vehicle data.

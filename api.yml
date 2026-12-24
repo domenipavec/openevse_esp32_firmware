@@ -1479,6 +1479,40 @@ paths:
                         name: My Tesla
       operationId: get-tesla-vehicles
       description: Once the Tesla account credentials have been configured via the `/config` API this endpoint will return a list of vehicles associated with the account. The ID of the vehicle to use for SoC/Range can then be set using `tesla_vehicle_id` on the `/config` endpoint.
+  /tesla_ble/pair:
+    post:
+      summary: Tesla BLE key pairing action
+      tags:
+        - Tesla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                    - generate
+                    - send
+      responses:
+        '200':
+          description: Action accepted (it completes asynchronously — follow `tesla_ble_pairing_state` on `/status`)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  msg:
+                    type: string
+        '400':
+          description: Unknown action or malformed body
+        '405':
+          description: Method not allowed (POST only)
+        '409':
+          description: Tesla BLE source not running, or a pairing action already in progress
+      operationId: tesla-ble-pair
+      description: Part of the Tesla BLE vehicle source (large-flash builds only). `generate` creates and persists a fresh charger-side private key; `send` offers it to the vehicle as a whitelist request, which the driver confirms on the car's touchscreen. The key operations run on the firmware loop task — a 200 response only means the action was accepted. Pairing progress is reported by `tesla_ble_pairing_state` (`idle`/`generating`/`sending`/`failed`) and `tesla_ble_pairing_required` on `/status`; the requested key role comes from the `tesla_ble_key_role` config option.
   /time:
     get:
       summary: Get the time

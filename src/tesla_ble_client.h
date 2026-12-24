@@ -35,8 +35,10 @@
 // (vehicle_data_src) and the BLE config live in app_config; config changes
 // reach this module through tesla_ble_notify_config_changed().
 //
-// Not in this slice (card 3): the pairing web UI (charger-side key
-// generation + whitelist send), the config UI for these options.
+// Card 3 adds the pairing web UI: the charger generates its own key
+// ("generate key"), the user then sends it to the vehicle ("send key") and
+// confirms on the car's touchscreen; the config UI for these options lives
+// in the same slice.
 
 // GATT interface the Tesla vehicle exposes (service + RX/TX characteristics).
 #define TESLA_BLE_SERVICE_UUID "00000211-b2d1-43f0-9b88-960cebf8b91e"
@@ -103,6 +105,34 @@ class TeslaBleClient : public NimBLEClientCallbacks
     bool is_running() const { return vehicle_ != nullptr; }
     bool is_connected() const { return established_; }
 
+    // Pairing (card 3). The web server calls these from its own task, so they
+    // only park the request in an atomic -- the library calls themselves run
+    // on the loop task in drain_pair_requests(), like every other library
+    // entry point. Both are no-ops when the source is not running.
+    void request_generate_key() { pair_request_generate_ = true; }
+    void request_send_key() { pair_request_send_ = true; }
+
+    // Pairing state, one of the PAIRING_STATE_* values below. Pairing itself
+    // (private key create + persist, whitelist send) is asynchronous; the
+    // state changes from the command callbacks on the loop task.
+    static constexpr int PAIRING_STATE_IDLE = 0;
+    static constexpr int PAIRING_STATE_GENERATING = 1;
+    static constexpr int PAIRING_STATE_SENDING = 2;
+    static constexpr int PAIRING_STATE_FAILED = 3;
+    int pairing_state() const { return pairing_state_; }
+
+    // Whether a private key is loaded (created locally and persisted via the
+    // storage adapter). Key presence does not prove the vehicle has
+    // whitelisted it -- that is what pairing_required reports.
+    bool has_key() const { return vehicle_ && vehicle_->has_private_key(); }
+
+    // True when the vehicle has no usable key for us: none stored yet, or one
+    // it has rejected. Drives tesla_ble_pairing_required in /status.
+    bool is_pairing_required() const
+    {
+      return !has_key() || is_key_rejected();
+    }
+
     // Poll cadence (seconds), forwarded to TeslaBleVehicleData. Clamped so a
     // bad config value cannot make the cadence fire every loop() iteration or
     // overflow the s*1000 conversion.
@@ -137,6 +167,7 @@ class TeslaBleClient : public NimBLEClientCallbacks
     void connected_setup();
     void connection_lost();
     void drain_link_reset();
+    void drain_pair_requests();
     void schedule_reconnect();
     void enqueue_rx_frame(std::vector<uint8_t> &&frame);
     void drain_rx_queue();
@@ -190,6 +221,13 @@ class TeslaBleClient : public NimBLEClientCallbacks
     // vehicle reset it stands for, so the library never sees a host-task call.
     std::atomic<bool> link_reset_pending_ = false;
     std::atomic<uint32_t> reconnect_at_ = 0;
+
+    // Pairing requests parked by the web server task, drained on the loop
+    // task; pairing_state_ is written by the command callbacks (loop task)
+    // and read by /status (web server task).
+    std::atomic<bool> pair_request_generate_ = false;
+    std::atomic<bool> pair_request_send_ = false;
+    std::atomic<int> pairing_state_ = PAIRING_STATE_IDLE;
 };
 
 // Global instance
