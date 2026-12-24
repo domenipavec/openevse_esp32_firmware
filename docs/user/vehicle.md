@@ -27,11 +27,13 @@ Choose a data source under Settings → Vehicle:
   requested when the key is sent — CHARGING_MANAGER by default, the
   least-privilege role that still covers charging). Press **Generate key**,
   then **Send key to vehicle**, and confirm the prompt on the car's
-  touchscreen within 30 seconds while sitting in the car (a sleeping car is
-  woken by the send). The key is then listed under Controls → Locks in the
-  car. If the car later removes the key, pairing is required again and the
-  polling pauses until a key is accepted. Progress and status
-  (`tesla_ble_pairing_required`, `tesla_ble_pairing_state`,
+  touchscreen within 30 seconds. The car must be connected when the send
+  goes out — sit in the car with it awake (the page shows Connecting… until
+  the BLE link is up; a send while disconnected fails and can be retried
+  once the page stops showing Connecting…). The key is then listed under
+  Controls → Locks in the car. If the car later removes the key, pairing is
+  required again and the polling pauses until a key is accepted. Progress
+  and status (`tesla_ble_pairing_required`, `tesla_ble_pairing_state`,
   `tesla_ble_has_key`) show on the page; the actions are
   `POST /tesla_ble/pair` with `{"action": "generate"}` or `{"action":
   "send"}`. Generating a new key replaces the stored one, so re-pairing is

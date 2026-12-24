@@ -356,9 +356,10 @@ static Keys_Role pairing_role()
 // loop task: run the pairing actions the web server parked. Key generation
 // (create + persist via the storage adapter) completes inline; the whitelist
 // send is a queued command, so its outcome arrives through the callbacks
-// below -- "sending" can last for the whole connect + wake + user-confirm
-// sequence, and the vehicle must confirm the key on its touchscreen within
-// the library's pairing timeout.
+// below -- "sending" lasts for the response wait and the user-confirm window
+// on the car's touchscreen (the vehicle must confirm within the library's
+// pairing timeout; with the link down the enqueue rejects and this ends
+// immediately as FAILED, which the user can retry).
 //
 // While an action is in flight, parked requests are left parked (they run
 // once the action finishes), so a request the web server acknowledged with
@@ -372,7 +373,10 @@ void TeslaBleClient::drain_pair_requests()
   }
 
   // One pairing action at a time: a second request while one is in flight
-  // would desynchronise pairing_state_ from the in-flight callbacks.
+  // would desynchronise pairing_state_ from the in-flight callbacks. The
+  // send itself is a queued command -- it fails fast (enqueue rejects) when
+  // the BLE link is down, so "sending" covers the response wait and the
+  // on-car confirmation window, not a connect or wake phase.
   if (pairing_busy()) {
     return;
   }
@@ -559,8 +563,10 @@ void TeslaBleClient::loop()
   // touches the library or the feed.
   drain_link_reset();
 
-  // Then the pairing actions parked by the web server; the whitelist send
-  // runs as a command even before the link is up.
+  // Then the pairing actions parked by the web server. The library rejects a
+  // command sent while the link is down, so a send during a disconnect window
+  // fails fast and shows as failed in the UI -- the user presses send again
+  // once the car is connected.
   drain_pair_requests();
 
   if (!link_connected_) {
