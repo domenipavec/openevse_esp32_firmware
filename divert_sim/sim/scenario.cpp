@@ -181,12 +181,46 @@ bool Scenario::loadFromFile(const std::string &path)
       }
       if (!inputs["vrms"].isNull()) {
         if (!p.vrms.loadFromJson(inputs["vrms"],
-                                scenario_dir,
-                                (long) start_epoch,
-                                duration_sec)) {
+                                  scenario_dir,
+                                  (long) start_epoch,
+                                  duration_sec)) {
           std::cerr << "Scenario: invalid inputs.vrms for peer " << p.id << std::endl;
           return false;
         }
+      }
+      if (!inputs["tesla_ble"].isNull()) {
+        // Tesla BLE vehicle-data source: the sub-series answer the feed's
+        // polls (see sim/peer.cpp). Each one is optional.
+        JsonObjectConst ble = inputs["tesla_ble"].as<JsonObjectConst>();
+        if (ble.isNull()) {
+          std::cerr << "Scenario: invalid inputs.tesla_ble for peer " << p.id
+                    << " (expected an object)" << std::endl;
+          return false;
+        }
+        const std::pair<const char *, TimeSeries *> ble_series[] = {
+            {"soc", &p.tesla_ble_soc},
+            {"range", &p.tesla_ble_range},
+            {"charge_limit", &p.tesla_ble_charge_limit},
+            {"eta", &p.tesla_ble_eta},
+            {"charging", &p.tesla_ble_charging},
+            {"asleep", &p.tesla_ble_asleep},
+        };
+        bool ok = true;
+        for (const auto &entry : ble_series) {
+          if (!ble[entry.first].isNull() &&
+              !entry.second->loadFromJson(ble[entry.first],
+                                          scenario_dir,
+                                          (long) start_epoch,
+                                          duration_sec)) {
+            std::cerr << "Scenario: invalid inputs.tesla_ble." << entry.first
+                      << " for peer " << p.id << std::endl;
+            ok = false;
+          }
+        }
+        if (!ok) {
+          return false;
+        }
+        p.has_tesla_ble = true;
       }
     }
 

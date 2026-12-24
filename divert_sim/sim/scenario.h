@@ -59,6 +59,21 @@ struct PeerScenario
   TimeSeries live_pwr;
   TimeSeries vrms;     // optional per-tick AC RMS voltage (overrides fixed 'voltage')
 
+  // Tesla BLE vehicle-data source. When `tesla_ble` is present under inputs,
+  // the runner plays the car: the feed's poll decisions (same cadence logic
+  // as the firmware) are answered with these series. soc/range/charge_limit
+  // in the car's units (percent / rated miles / percent), eta in minutes,
+  // charging and asleep as 1/0. An absent asleep series means the VCSEC
+  // sleep status is never reported: the feed then treats the car as asleep
+  // and no infotainment poll fires at all.
+  bool has_tesla_ble = false;
+  TimeSeries tesla_ble_soc;
+  TimeSeries tesla_ble_range;
+  TimeSeries tesla_ble_charge_limit;
+  TimeSeries tesla_ble_eta;
+  TimeSeries tesla_ble_charging;
+  TimeSeries tesla_ble_asleep;
+
   // Optional per-peer override of divert mode: "off" (default), "solar", "grid".
   // When unset, divert is enabled if the peer has any solar/grid_ie data.
   std::string divert_mode;

@@ -12,7 +12,11 @@ Peer::Peer(const PeerScenario &scenario, EventLog &eventLog) :
     _evse(_stream, eventLog),
     _divert(_evse),
     _shaper(),
-    _manual(_evse)
+    _manual(_evse),
+#if ENABLE_TESLA_BLE
+    _tesla_ble_data(_evse),
+#endif
+    _next_event_idx(0)
 {
   _sim.id = _scenario.id;
   _sim.voltage = _scenario.voltage;
@@ -76,6 +80,58 @@ void Peer::applyInputs(long t_sec)
     double v = _scenario.vrms.valueAt(t_sec);
     if (v >= 100 && v <= 300) _sim.voltage = (int) v;
   }
+
+#if ENABLE_TESLA_BLE
+  if (_scenario.has_tesla_ble) {
+    // The firmware's TeslaBleClient fires exactly the polls the feed asks
+    // for and feeds the responses back. The runner stands in for the car:
+    // each fired poll is answered with the scenario series at this tick.
+    const uint32_t now_ms = (uint32_t) t_sec * 1000;
+    const TeslaBlePollDecision decision = _tesla_ble_data.poll(now_ms, true);
+    _last_ble_poll = decision.infotainment_poll;
+
+    if (decision.vcsec_poll && !_scenario.tesla_ble_asleep.empty()) {
+      TeslaBleVehicleStatusData status;
+      status.has_sleep_status = true;
+      status.is_asleep = _scenario.tesla_ble_asleep.valueAt(t_sec) > 0.5;
+      _tesla_ble_data.on_vehicle_status(status, now_ms);
+    }
+
+    if (decision.infotainment_poll) {
+      // NO_WAKE_SKIP: a sleeping car does not answer telemetry polls, so the
+      // car only answers while the asleep series says it is awake. A tesla_ble
+      // input without an asleep series never delivers a vehicle status either,
+      // so the feed treats the car as asleep and no poll fires at all.
+      const bool car_awake = _scenario.tesla_ble_asleep.empty() ||
+          _scenario.tesla_ble_asleep.valueAt(t_sec) <= 0.5;
+      if (!car_awake) {
+        _last_ble_poll = true;
+        return;
+      }
+      TeslaBleChargeData charge;
+      if (!_scenario.tesla_ble_soc.empty()) {
+        charge.has_soc = true;
+        charge.soc = (int) _scenario.tesla_ble_soc.valueAt(t_sec);
+      }
+      if (!_scenario.tesla_ble_range.empty()) {
+        charge.has_range = true;
+        charge.range = (float) _scenario.tesla_ble_range.valueAt(t_sec);
+      }
+      if (!_scenario.tesla_ble_charge_limit.empty()) {
+        charge.has_charge_limit = true;
+        charge.charge_limit = (int) _scenario.tesla_ble_charge_limit.valueAt(t_sec);
+      }
+      if (!_scenario.tesla_ble_eta.empty()) {
+        charge.has_minutes_to_full = true;
+        charge.minutes_to_full = (int) _scenario.tesla_ble_eta.valueAt(t_sec);
+      }
+      if (!_scenario.tesla_ble_charging.empty()) {
+        charge.is_charging = _scenario.tesla_ble_charging.valueAt(t_sec) > 0.5;
+      }
+      _tesla_ble_data.on_charge_state(charge, now_ms);
+    }
+  }
+#endif
 }
 
 void Peer::applyEvents(long t_sec)

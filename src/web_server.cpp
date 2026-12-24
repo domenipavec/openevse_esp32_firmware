@@ -50,6 +50,9 @@ typedef const __FlashStringHelper *fstr_t;
 #include "espal.h"
 #include "time_man.h"
 #include "tesla_client.h"
+#if ENABLE_TESLA_BLE
+#include "tesla_ble_client.h"
+#endif
 #include "scheduler.h"
 #include "rfid.h"
 #include "current_shaper.h"
@@ -819,6 +822,21 @@ void buildStatus(JsonDocument &doc) {
       doc["vehicle_charge_limit"] = evse.getVehicleChargeLimit();
     }
   }
+
+#if ENABLE_TESLA_BLE
+  // Tesla BLE source state. The vehicle data itself (battery_level etc.
+  // above) flows through the EvseManager setters, so these keys only carry
+  // what is BLE-specific: link, sleep state, data age and pairing.
+  if(VEHICLE_DATA_SRC_TESLA_BLE == vehicle_data_src && teslaBleClient.is_running()) {
+    doc["tesla_ble_connected"] = teslaBleClient.is_connected();
+    int awake = teslaBleClient.awake_state();
+    if(awake >= 0) {
+      doc["tesla_ble_awake"] = awake;
+    }
+    doc["tesla_ble_data_age"] = teslaBleClient.seconds_since_data(millis());
+    doc["tesla_ble_pairing_required"] = teslaBleClient.is_key_rejected();
+  }
+#endif
 
 #ifdef ENABLE_TSDB
   doc["tsdb_ready"] = tsdbEnergyLogger.isReady() ? 1 : 0;

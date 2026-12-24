@@ -37,6 +37,9 @@
 #include "mqtt.h"
 #include "ocpp.h"
 #include "tesla_client.h"
+#if ENABLE_TESLA_BLE
+#include "tesla_ble_client.h"
+#endif
 #include "emoncms.h"
 #include "input.h"
 #include "LedManagerTask.h"
@@ -201,6 +204,16 @@ String tesla_vehicle_id;
 
 // Vehicle
 uint8_t vehicle_data_src;
+
+#if ENABLE_TESLA_BLE
+// Tesla BLE vehicle source (src/tesla_ble_client.{h,cpp})
+String tesla_ble_address;
+String tesla_ble_vin;
+uint32_t tesla_ble_vcsec_poll_interval;
+uint32_t tesla_ble_poll_interval_awake;
+uint32_t tesla_ble_poll_interval_active;
+uint32_t tesla_ble_sleep_timeout;
+#endif
 
 #if RGB_LED
 uint8_t led_brightness;
@@ -467,6 +480,17 @@ ConfigOpt *opts[] =
   new ConfigOptDefinition<uint64_t>(tesla_created_at, -1, "tesla_created_at", "tc"),
   new ConfigOptDefinition<uint64_t>(tesla_expires_in, -1, "tesla_expires_in", "tx"),
   new ConfigOptDefinition<String>(tesla_vehicle_id, "", "tesla_vehicle_id", "ti"),
+
+#if ENABLE_TESLA_BLE
+// Tesla BLE vehicle source. Cadence in seconds, defaults per the reference
+// ESPHome component (vcsec 10 s, awake 30 s, active 10 s, sleep timeout 660 s).
+  new ConfigOptDefinition<String>(tesla_ble_address, "", "tesla_ble_address", "tba"),
+  new ConfigOptDefinition<String>(tesla_ble_vin, "", "tesla_ble_vin", "tbv"),
+  new ConfigOptDefinition<uint32_t>(tesla_ble_vcsec_poll_interval, 10, "tesla_ble_vcsec_poll_interval", "tbvc"),
+  new ConfigOptDefinition<uint32_t>(tesla_ble_poll_interval_awake, 30, "tesla_ble_poll_interval_awake", "tbpa"),
+  new ConfigOptDefinition<uint32_t>(tesla_ble_poll_interval_active, 10, "tesla_ble_poll_interval_active", "tbpc"),
+  new ConfigOptDefinition<uint32_t>(tesla_ble_sleep_timeout, 660, "tesla_ble_sleep_timeout", "tbst"),
+#endif
 
 // RFID storage
   new ConfigOptDefinition<String>(rfid_storage, "", "rfid_storage", "rs"),
@@ -750,6 +774,12 @@ void config_changed(String name)
     tempThrottle.notifyConfigChanged(config_temp_throttle_enabled(), temp_throttle_setpoint);
   } else if(name == "tesla_vehicle_id") {
     teslaClient.setVehicleId(tesla_vehicle_id);
+  } else if(name.startsWith("tesla_ble_") || name == "vehicle_data_src") {
+    // NB: before the generic tesla_ prefix below, which would otherwise match
+    // the tesla_ble_* keys too.
+#if ENABLE_TESLA_BLE
+    tesla_ble_notify_config_changed();
+#endif
   } else if(name.startsWith("tesla_")) {
     teslaClient.setCredentials(tesla_access_token, tesla_refresh_token, tesla_created_at, tesla_expires_in);
 #if RGB_LED
