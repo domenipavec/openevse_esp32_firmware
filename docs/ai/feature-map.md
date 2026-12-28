@@ -33,7 +33,7 @@ relative to the configured base topic (see [mqtt.md](../mqtt.md)).
 | OCPP 1.6 | `ocpp.*` | `/settings/ocpp` | `ocpp_*` | `/config` | — | [ocpp.md](../user/ocpp.md) |
 | Shelly LNM grid power / voltage source | `shelly_lnm.*`, `shelly_lnm_parser.*` | `/settings/shellylnm` | `shelly_lnm_*` | `/config`, `/status` (`shelly_lnm_*`) | Shelly LNM UDP multicast | [integrations.md](../user/integrations.md) |
 | RFID authentication | `rfid.*` | `/settings/rfid` | `rfid_enabled`, `rfid_storage` | `/config`, RFID endpoints | `rfid/…` | [rfid.md](../user/rfid.md) |
-| Vehicle SOC/range (Tesla / MQTT / OCPP sources) | `tesla_client.*`, `vehicle.*` | `/settings/vehicle` | `tesla_*`, `mqtt_vehicle_*`, `vehicle_data_src` | `/tesla/vehicles`, `/config` | vehicle topics | [vehicle.md](../user/vehicle.md) |
+| Vehicle SOC/range (Tesla / Tesla BLE / MQTT / OCPP sources) | `tesla_client.*`, `tesla_ble_client.*`, `vehicle.*` | `/settings/vehicle` | `tesla_*`, `mqtt_vehicle_*`, `vehicle_data_src` | `/tesla/vehicles`, `/tesla_ble/pair`, `/config`, `/status` | vehicle topics | [vehicle.md](../user/vehicle.md) |
 | WiFi / wired Ethernet / AP mode | `net_manager.*` | `/settings/network` | `ssid`, `pass`, `ap_*`, `hostname` | `/config`, `/scan`, `/status` | — | [getting-started.md](../user/getting-started.md) |
 | HTTP auth & web access | `web_server.*` | `/settings/http` | `www_*` | `/config` | — | [settings.md](../user/settings.md) |
 | Time & timezone (SNTP; DHCP option 42 preferred, configured host as fallback) | `time_man.*`, `net_manager.*` | `/settings/time` | `sntp_enabled`, `sntp_hostname`, `sntp_dhcp`, `time_zone` | `/time`, `/config` | — | [settings.md](../user/settings.md) |

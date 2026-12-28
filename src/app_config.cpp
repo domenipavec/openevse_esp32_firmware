@@ -209,6 +209,7 @@ uint8_t vehicle_data_src;
 // Tesla BLE vehicle source (src/tesla_ble_client.{h,cpp})
 String tesla_ble_address;
 String tesla_ble_vin;
+uint8_t tesla_ble_key_role;
 uint32_t tesla_ble_vcsec_poll_interval;
 uint32_t tesla_ble_poll_interval_awake;
 uint32_t tesla_ble_poll_interval_active;
@@ -486,6 +487,9 @@ ConfigOpt *opts[] =
 // ESPHome component (vcsec 10 s, awake 30 s, active 10 s, sleep timeout 660 s).
   new ConfigOptDefinition<String>(tesla_ble_address, "", "tesla_ble_address", "tba"),
   new ConfigOptDefinition<String>(tesla_ble_vin, "", "tesla_ble_vin", "tbv"),
+  // CHARGING_MANAGER: the least-privilege role that still covers start/stop,
+  // amps and limit -- the car enforces the restriction.
+  new ConfigOptDefinition<uint8_t>(tesla_ble_key_role, 6, "tesla_ble_key_role", "tbkr"),
   new ConfigOptDefinition<uint32_t>(tesla_ble_vcsec_poll_interval, 10, "tesla_ble_vcsec_poll_interval", "tbvc"),
   new ConfigOptDefinition<uint32_t>(tesla_ble_poll_interval_awake, 30, "tesla_ble_poll_interval_awake", "tbpa"),
   new ConfigOptDefinition<uint32_t>(tesla_ble_poll_interval_active, 10, "tesla_ble_poll_interval_active", "tbpc"),

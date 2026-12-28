@@ -178,6 +178,11 @@ enum vehicle_data_src {
 };
 
 #if ENABLE_TESLA_BLE
+// The key role is used when the key is sent to the vehicle (Keys_Role value,
+// generated/keys.pb.h). CHARGING_MANAGER is the recommended least-privilege
+// role for a charger; a change only takes effect on the next pairing send.
+extern uint8_t tesla_ble_key_role;
+
 // Tesla BLE vehicle source (src/tesla_ble_client.{h,cpp}). The car is picked
 // by its BLE MAC address; the VIN, when set, is handed to the TeslaBLE
 // library as the vehicle identity. Cadence options are in seconds and mirror

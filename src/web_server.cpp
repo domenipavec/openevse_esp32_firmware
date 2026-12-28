@@ -834,7 +834,24 @@ void buildStatus(JsonDocument &doc) {
       doc["tesla_ble_awake"] = awake;
     }
     doc["tesla_ble_data_age"] = teslaBleClient.seconds_since_data(millis());
-    doc["tesla_ble_pairing_required"] = teslaBleClient.is_key_rejected();
+    doc["tesla_ble_has_key"] = teslaBleClient.has_key();
+    doc["tesla_ble_pairing_required"] = teslaBleClient.is_pairing_required();
+    // Pairing in progress, for the web UI: idle / generating / sending /
+    // failed (see TeslaBleClient::PAIRING_STATE_*).
+    switch(teslaBleClient.pairing_state()) {
+      case TeslaBleClient::PAIRING_STATE_GENERATING:
+        doc["tesla_ble_pairing_state"] = "generating";
+        break;
+      case TeslaBleClient::PAIRING_STATE_SENDING:
+        doc["tesla_ble_pairing_state"] = "sending";
+        break;
+      case TeslaBleClient::PAIRING_STATE_FAILED:
+        doc["tesla_ble_pairing_state"] = "failed";
+        break;
+      default:
+        doc["tesla_ble_pairing_state"] = "idle";
+        break;
+    }
   }
 #endif
 
@@ -1042,6 +1059,78 @@ handleTeslaVeh(MongooseHttpServerRequest *request)
   serializeJson(doc, *response);
   request->send(response);
 }
+
+#if ENABLE_TESLA_BLE
+// -------------------------------------------------------------------
+// Tesla BLE key pairing.
+// url: /tesla_ble/pair
+//
+// POST {"action": "generate"|"send"}: the charger creates its own private
+// key (persisted through the storage adapter) and/or sends it to the
+// vehicle as a whitelist request, which the car accepts from its
+// touchscreen. The key operations run on the loop task
+// (TeslaBleClient::drain_pair_requests); this handler only parks the
+// request, so a 200 here means accepted, not finished -- the UI follows
+// tesla_ble_pairing_state on /status.
+// -------------------------------------------------------------------
+void handleTeslaBlePair(MongooseHttpServerRequest *request)
+{
+  MongooseHttpServerResponseStream *response;
+  if(false == requestPreProcess(request, response, CONTENT_TYPE_JSON)) {
+    return;
+  }
+
+  if(HTTP_POST != request->method()) {
+    response->setCode(405);
+    response->print("{\"msg\":\"Method not allowed\"}");
+    request->send(response);
+    return;
+  }
+
+  String body = request->body().toString();
+  JsonDocument doc;
+  if(deserializeJson(doc, body)) {
+    response->setCode(400);
+    response->print("{\"msg\":\"Could not parse JSON\"}");
+    request->send(response);
+    return;
+  }
+
+  // No vehicle client: nothing can be paired until the source is selected
+  // and a BLE address is configured.
+  if(!teslaBleClient.is_running()) {
+    response->setCode(409);
+    response->print("{\"msg\":\"Tesla BLE source not running\"}");
+    request->send(response);
+    return;
+  }
+
+  if(teslaBleClient.pairing_busy()) {
+    // One key operation at a time; the UI polls /status for the state. FAILED
+    // counts as finished: a follow-up request replaces the failed attempt.
+    response->setCode(409);
+    response->print("{\"msg\":\"Pairing action already in progress\"}");
+    request->send(response);
+    return;
+  }
+
+  String action = doc["action"] | "";
+  if(action == "generate") {
+    teslaBleClient.request_generate_key();
+  } else if(action == "send") {
+    teslaBleClient.request_send_key();
+  } else {
+    response->setCode(400);
+    response->print("{\"msg\":\"Unknown action\"}");
+    request->send(response);
+    return;
+  }
+
+  response->setCode(200);
+  response->print("{\"msg\":\"done\"}");
+  request->send(response);
+}
+#endif // ENABLE_TESLA_BLE
 
 // -------------------------------------------------------------------
 // Whether vehicle telemetry pushed to POST /status should be accepted.
@@ -2399,6 +2488,10 @@ static void registerWebServerRoutes(MongooseHttpServer &server, bool isHttps)
   // Handle HTTP web interface button presses
   server.on("/teslaveh", handleTeslaVeh);
   server.on("/tesla/vehicles", handleTeslaVeh);
+#if ENABLE_TESLA_BLE
+  // Tesla BLE key pairing (generate + whitelist send), see handleTeslaBlePair.
+  server.on("/tesla_ble/pair", handleTeslaBlePair);
+#endif
   server.on("/settime", handleSetTime);
   server.on("/reset", handleRst);
   server.on("/restart", handleRestart);

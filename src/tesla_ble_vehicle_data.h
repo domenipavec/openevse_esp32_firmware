@@ -93,6 +93,9 @@ class TeslaBleVehicleData
     // Link / pairing state changes.
     void on_link_lost(uint32_t now_ms);
     void on_key_not_paired(uint32_t now_ms);
+    // The vehicle confirmed a freshly sent key (whitelist add succeeded);
+    // polling can resume after a rejection paused it.
+    void on_key_paired() { _key_rejected = false; }
 
     // /status helpers. awake state: -1 unknown, 0 asleep, 1 awake.
     int awake_state() const

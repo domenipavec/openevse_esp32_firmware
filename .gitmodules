@@ -1,6 +1,6 @@
 [submodule "gui-nightshift"]
 	path = gui-nightshift
-	url = https://github.com/OpenEVSE/openevse-gui-nightshift
+	url = https://github.com/domenhermes/openevse-gui-nightshift.git
 	branch = main
 [submodule "migrator"]
 	path = migrator
